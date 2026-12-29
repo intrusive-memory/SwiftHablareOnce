@@ -130,6 +130,26 @@ private func body(_ req: URLRequest) throws -> [String: Any] {
     #expect(synth.nativeFormats.contains(.pcm24kMono16))
   }
 
+  @Test(
+    arguments: [
+      ("es", "es"), (" es ", "es"), ("es-PR", nil), ("es-pr", nil), ("pt_BR", nil), ("", nil),
+      (nil, nil),
+    ] as [(String?, String?)])
+  func regionalLanguageTagIsOmitted(tag: String?, sent: String?) async throws {
+    let http = RoutingHTTP(tts: okReply())
+    let synth = try await makeSynth(http: http)
+    var req = request("Hola.")
+    req.languageCode = tag
+    _ = try await synth.synthesize(req)
+    let json = try body(try #require(http.ttsRequests.first))
+    #expect(json["language_code"] as? String == sent)
+
+    // The key follows what is sent, not what was asked for.
+    var plain = request("Hola.")
+    plain.languageCode = sent
+    #expect(synth.cacheKey(for: req) == synth.cacheKey(for: plain))
+  }
+
   @Test func instructMappedOnV4() async throws {
     let http = RoutingHTTP(tts: okReply())
     let synth = try await makeSynth(http: http)
