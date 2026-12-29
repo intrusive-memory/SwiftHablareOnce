@@ -85,7 +85,7 @@ public struct ElevenLabsSynthesizer: VoiceSynthesizer {
     do {
       let result = try await client.speakResult(
         prepared.text, voice: prepared.voice.voiceId, model: Model(s.model),
-        outputFormat: .pcm_24000, languageCode: request.languageCode,
+        outputFormat: .pcm_24000, languageCode: Self.languageCode(from: request.languageCode),
         voiceSettings: onceVoiceSettings(
           stability: s.stability, similarityBoost: s.similarityBoost, style: s.style,
           speed: s.speed, useSpeakerBoost: s.useSpeakerBoost),
@@ -133,7 +133,7 @@ public struct ElevenLabsSynthesizer: VoiceSynthesizer {
       field("setting.\(key)", value)
     }
     field("seed", prepared.settings.seed.map(String.init) ?? "none")
-    field("language", request.languageCode ?? "")
+    field("language", Self.languageCode(from: request.languageCode) ?? "")
     field("text", request.text)
     field("instruct", prepared.tag ?? "")
     return hasher.finalize().map { String(format: "%02x", $0) }.joined()
@@ -217,6 +217,17 @@ extension ElevenLabsSynthesizer {
         .trimmingCharacters(in: .whitespacesAndNewlines)
     }
     return inner.isEmpty ? nil : "[\(inner)]"
+  }
+
+  /// The `language_code` to send. ElevenLabs accepts bare codes (`es`) and rejects regional
+  /// tags (`es-PR`) with HTTP 400. A regional tag is omitted, not shortened: `language_code`
+  /// forces one language, while a regional speaker may switch languages between lines, so the
+  /// model detects it from the text. Pass a bare code to force a language.
+  static func languageCode(from tag: String?) -> String? {
+    guard let tag = tag?.trimmingCharacters(in: .whitespacesAndNewlines), !tag.isEmpty,
+      !tag.contains("-"), !tag.contains("_")
+    else { return nil }
+    return tag
   }
 
   static func resolveSettings(_ request: SpeechRequest) throws -> ResolvedSettings {
